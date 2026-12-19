@@ -14,9 +14,16 @@ export interface Repository<T extends Identifiable> {
   remove(id: string): Promise<boolean>;
 }
 
+/** UUID when available (Node 19+, browsers) with a safe fallback for jsdom-like environments. */
+const defaultIdFactory = (): string => {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
 /** In-memory repository: used by tests and local demos. */
 export const createInMemoryRepository = <T extends Identifiable>(
-  idFactory: () => string = () => crypto.randomUUID()
+  idFactory: () => string = defaultIdFactory
 ): Repository<T> => {
   const items = new Map<string, T>();
   return {
