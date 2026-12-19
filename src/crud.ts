@@ -1,0 +1,78 @@
+import type { EntitySchema } from './schema';
+import { validate } from './validation';
+
+export interface Identifiable {
+  id: string;
+}
+
+/** Storage contract: the CRUD layer never knows if it is Prisma, SQLite or memory. */
+export interface Repository<T extends Identifiable> {
+  create(data: Omit<T, 'id'>): Promise<T>;
+  list(): Promise<T[]>;
+  get(id: string): Promise<T | undefined>;
+  update(id: string, data: Partial<Omit<T, 'id'>>): Promise<T | undefined>;
+  remove(id: string): Promise<boolean>;
+}
+
+/** In-memory repository: used by tests and local demos. */
+export const createInMemoryRepository = <T extends Identifiable>(
+  idFactory: () => string = () => crypto.randomUUID()
+): Repository<T> => {
+  const items = new Map<string, T>();
+  return {
+    async create(data) {
+      const item = { id: idFactory(), ...data } as T;
+      items.set(item.id, item);
+      return item;
+    },
+    async list() {
+      return [...items.values()];
+    },
+    async get(id) {
+      return items.get(id);
+    },
+    async update(id, data) {
+      const current = items.get(id);
+      if (!current) return undefined;
+      const next = { ...current, ...data, id } as T;
+      items.set(id, next);
+      return next;
+    },
+    async remove(id) {
+      return items.delete(id);
+    }
+  };
+};
+
+export type CrudResult<T> =
+  | { ok: true; item: T }
+  | { ok: false; errors: string[] };
+
+/**
+ * Generates a validated CRUD facade from a schema and a repository.
+ * Update validates the merged entity, so partial updates stay consistent.
+ */
+export const makeCrud = <T extends Identifiable>(
+  schema: EntitySchema,
+  repository: Repository<T>
+) => ({
+  async create(input: Record<string, unknown>): Promise<CrudResult<T>> {
+    const result = validate(schema, input);
+    if (!result.ok) return { ok: false, errors: result.errors };
+    const item = await repository.create(input as Omit<T, 'id'>);
+    return { ok: true, item };
+  },
+  list: (): Promise<T[]> => repository.list(),
+  get: (id: string): Promise<T | undefined> => repository.get(id),
+  async update(id: string, input: Record<string, unknown>): Promise<CrudResult<T>> {
+    const current = await repository.get(id);
+    if (!current) return { ok: false, errors: [`${id}: no encontrado`] };
+    const { id: _ignored, ...rest } = current as Record<string, unknown>;
+    const merged = { ...rest, ...input };
+    const result = validate(schema, merged);
+    if (!result.ok) return { ok: false, errors: result.errors };
+    const item = await repository.update(id, input as Partial<Omit<T, 'id'>>);
+    return item ? { ok: true, item } : { ok: false, errors: [`${id}: no encontrado`] };
+  },
+  remove: (id: string): Promise<boolean> => repository.remove(id)
+});
