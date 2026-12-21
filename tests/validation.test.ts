@@ -53,4 +53,16 @@ describe('validate', () => {
     const result = validate(vehicle, { plate: 'ABC-123', year: 2020, typo: 1 });
     expect(result.errors).toContain('typo: campo desconocido');
   });
+
+  it('enforces numeric min/max bounds', () => {
+    const money = defineSchema({
+      name: 'Money',
+      fields: { amountCents: { type: 'number', required: true, min: 1, max: 1000 } }
+    });
+    expect(validate(money, { amountCents: 1 }).ok).toBe(true);
+    expect(validate(money, { amountCents: 1000 }).ok).toBe(true);
+    expect(validate(money, { amountCents: 0 }).errors).toContain('amountCents: mínimo 1');
+    expect(validate(money, { amountCents: -5 }).errors).toContain('amountCents: mínimo 1');
+    expect(validate(money, { amountCents: 1001 }).errors).toContain('amountCents: máximo 1000');
+  });
 });

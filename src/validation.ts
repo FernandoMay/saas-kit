@@ -49,6 +49,13 @@ export const validate = (
       case 'number':
         if (typeof value !== 'number' || Number.isNaN(value)) {
           errors.push(`${name}: debe ser número`);
+        } else {
+          if (spec.min !== undefined && value < spec.min) {
+            errors.push(`${name}: mínimo ${spec.min}`);
+          }
+          if (spec.max !== undefined && value > spec.max) {
+            errors.push(`${name}: máximo ${spec.max}`);
+          }
         }
         break;
       case 'boolean':

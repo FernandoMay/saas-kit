@@ -1,6 +1,6 @@
 {
   "name": "@fernandomay/saas-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Foundation kit for the FMF SaaS portfolio: typed schemas, validation, CRUD and deterministic fixtures.",
   "type": "module",
   "main": "./src/index.ts",

@@ -3,9 +3,9 @@ export type FieldType = 'string' | 'number' | 'boolean' | 'date';
 export interface FieldSpec {
   type: FieldType;
   required?: boolean;
-  /** Longitud mínima (string) */
+  /** Longitud mínima (string) o valor mínimo (number) */
   min?: number;
-  /** Longitud máxima (string) */
+  /** Longitud máxima (string) o valor máximo (number) */
   max?: number;
   /** Valores permitidos (string) */
   enum?: readonly string[];
