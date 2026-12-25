@@ -74,9 +74,16 @@ export const makeCrud = <T extends Identifiable>(
   async update(id: string, input: Record<string, unknown>): Promise<CrudResult<T>> {
     const current = await repository.get(id);
     if (!current) return { ok: false, errors: [`${id}: no encontrado`] };
+    // Unknown fields are rejected from the INPUT (client) only...
+    const unknown = Object.keys(input).filter((key) => !(key in schema.fields));
+    if (unknown.length) return { ok: false, errors: unknown.map((key) => `${key}: campo desconocido`) };
+    // ...while the merged entity may carry extra persistence columns (e.g. userId).
     const { id: _ignored, ...rest } = current as Record<string, unknown>;
     const merged = { ...rest, ...input };
-    const result = validate(schema, merged);
+    const schemaFields = Object.fromEntries(
+      Object.entries(merged).filter(([key]) => key in schema.fields)
+    );
+    const result = validate(schema, schemaFields);
     if (!result.ok) return { ok: false, errors: result.errors };
     const item = await repository.update(id, input as Partial<Omit<T, 'id'>>);
     return item ? { ok: true, item } : { ok: false, errors: [`${id}: no encontrado`] };

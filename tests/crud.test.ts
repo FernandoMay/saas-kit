@@ -49,6 +49,35 @@ describe('makeCrud', () => {
     expect(good.ok && good.item.stock).toBe(7);
   });
 
+  it('updates entities whose stored row carries extra persistence columns', async () => {
+    let counter = 0;
+    const base = createInMemoryRepository<Part>(() => `part-${++counter}`);
+    // Simula un repositorio con columna de persistencia extra (userId).
+    const owned: typeof base = {
+      ...base,
+      get: async (id) => {
+        const row = await base.get(id);
+        return row ? ({ ...row, userId: 'user-1' } as Part) : undefined;
+      }
+    };
+    const crud = makeCrud<Part>(schema, owned);
+    const created = await crud.create({ name: 'Bomba', stock: 1 });
+    if (!created.ok) throw new Error('setup failed');
+
+    const updated = await crud.update(created.item.id, { stock: 5 });
+    expect(updated.ok && updated.item.stock).toBe(5);
+  });
+
+  it('still rejects unknown fields coming from the client on update', async () => {
+    const crud = setup();
+    const created = await crud.create({ name: 'Bomba', stock: 1 });
+    if (!created.ok) throw new Error('setup failed');
+
+    const result = await crud.update(created.item.id, { hacker: true });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors).toContain('hacker: campo desconocido');
+  });
+
   it('returns not-found errors and removes entities', async () => {
     const crud = setup();
     expect((await crud.update('nope', { stock: 1 })).ok).toBe(false);
